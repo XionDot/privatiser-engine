@@ -47,7 +47,7 @@ chrome.storage.local.get("theme", (data) => {
 });
 
 // === Settings ===
-const settingsKeys = ["auto-intercept", "auto-deanonymize-copy", "show-badge", "store-mapping"];
+const settingsKeys = ["auto-intercept", "auto-deanonymize-copy", "show-badge", "store-mapping", "keep-system-paths"];
 // Load saved settings
 chrome.storage.local.get(settingsKeys, (data) => {
   for (const key of settingsKeys) {
@@ -140,6 +140,75 @@ document.getElementById("save-allowlist-btn").addEventListener("click", () => {
   showStatus(allowlistStatus, `Saved ${values.length} item(s).`, "success");
 });
 
+// === Custom Sites ===
+// Same rules as background.js: a custom site is an exact https host granted via optional_host_permissions.
+const builtInHosts = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => new URL(m).hostname);
+const HOSTNAME_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+const customSiteInput = document.getElementById("custom-site-input");
+const customSitesList = document.getElementById("custom-sites-list");
+const customSitesStatus = document.getElementById("custom-sites-status");
+
+function parseHost(value) {
+  value = value.trim().toLowerCase();
+  if (!value) return null;
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    return url.protocol === "https:" && HOSTNAME_RE.test(url.hostname) ? url.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+async function renderCustomSites() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  const hosts = origins
+    .map((o) => /^https:\/\/([^/*]+)\/\*$/.exec(o)?.[1])
+    .filter((h) => h && HOSTNAME_RE.test(h) && !builtInHosts.includes(h));
+
+  customSitesList.replaceChildren(...hosts.map((host) => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = host;
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "btn-sm";
+    removeBtn.textContent = "Remove";
+    removeBtn.addEventListener("click", async () => {
+      await chrome.permissions.remove({ origins: [`https://${host}/*`] });
+      showStatus(customSitesStatus, `Removed ${host}.`, "success");
+      renderCustomSites();
+    });
+    li.append(name, removeBtn);
+    return li;
+  }));
+}
+
+document.getElementById("add-custom-site-btn").addEventListener("click", () => {
+  const host = parseHost(customSiteInput.value);
+  if (!host) {
+    showStatus(customSitesStatus, "Enter a valid https site, e.g. chat.example.com", "error");
+    return;
+  }
+  if (builtInHosts.includes(host)) {
+    showStatus(customSitesStatus, `${host} is already supported.`, "success");
+    return;
+  }
+  // Must be called directly in the click handler: browsers only show permission prompts for user gestures.
+  // Content script registration happens in background.js (permissions.onAdded), so it still works if the popup closes.
+  chrome.permissions.request({ origins: [`https://${host}/*`] })
+    .then((granted) => {
+      if (!granted) {
+        showStatus(customSitesStatus, "Permission was not granted.", "error");
+        return;
+      }
+      customSiteInput.value = "";
+      showStatus(customSitesStatus, `Added ${host}. Reload that site to activate.`, "success");
+      renderCustomSites();
+    })
+    .catch(() => showStatus(customSitesStatus, "Could not request permission for that site.", "error"));
+});
+
+renderCustomSites();
+
 // === Helpers ===
 function showStatus(el, msg, type = "") {
   el.textContent = msg;
@@ -185,7 +254,8 @@ function getPopupConfig() {
     .split("\n")
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-  return { enabledCategories, allowlist, customWords };
+  const keepShellAndSystemPaths = document.getElementById("keep-system-paths").checked;
+  return { enabledCategories, allowlist, customWords, keepShellAndSystemPaths };
 }
 
 document.getElementById("anonymize-btn").addEventListener("click", () => {

@@ -125,7 +125,13 @@
         <label class="toggle-label"><input type="checkbox" class="cat-toggle" data-cat="aws" checked><span>AWS</span></label>
         <label class="toggle-label"><input type="checkbox" class="cat-toggle" data-cat="cloud" checked><span>Cloud</span></label>
         <label class="toggle-label"><input type="checkbox" class="cat-toggle" data-cat="identifiers" checked><span>Identifiers</span></label>
+        <label class="toggle-label" title="Usernames and hostnames from terminal prompts like user@host:~$ or R1#"><input type="checkbox" class="cat-toggle" data-cat="console"><span>Console prompts</span></label>
       </div>
+      <label class="toggle-label" style="margin-top:10px">
+        <input type="checkbox" id="keep-system-paths">
+        <span>Keep shell variables &amp; system paths</span>
+      </label>
+      <p class="hint">Leave $VAR, $(cmd) and /usr, /bin, /lib paths visible so the AI can troubleshoot. /home and /opt paths are still redacted.</p>
     </div>
 
     <div class="setting-group">
@@ -142,6 +148,17 @@
       <textarea id="allowlist-input" rows="3" placeholder="192.168.1.1&#10;admin@company.com"></textarea>
       <button id="save-allowlist-btn" class="btn-sm" style="margin-top:4px">Save Allowlist</button>
       <span id="allowlist-status" class="status"></span>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="setting-group-title">Custom Sites</h3>
+      <p class="hint" style="margin-left:0;margin-bottom:6px">Enable Privatiser on other AI sites (https only). Reload the site after adding.</p>
+      <div class="custom-site-add">
+        <input type="text" id="custom-site-input" placeholder="chat.example.com" spellcheck="false">
+        <button id="add-custom-site-btn" class="btn-sm">Add Site</button>
+      </div>
+      <ul id="custom-sites-list" class="custom-sites-list"></ul>
+      <span id="custom-sites-status" class="status"></span>
     </div>
   </section>
 

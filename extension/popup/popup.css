@@ -136,7 +136,7 @@ header h1 {
 
 .field-header label { margin-bottom: 0; }
 
-textarea {
+textarea, input[type="text"] {
   width: 100%;
   padding: 8px 10px;
   font-family: var(--mono);
@@ -150,7 +150,7 @@ textarea {
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
 }
 
-textarea:focus {
+textarea:focus, input[type="text"]:focus {
   outline: none;
   border-color: var(--border-focus);
   background: var(--bg-input-focus);
@@ -158,7 +158,7 @@ textarea:focus {
 }
 
 textarea[readonly] { cursor: default; }
-textarea::placeholder { color: var(--text-tertiary); }
+textarea::placeholder, input[type="text"]::placeholder { color: var(--text-tertiary); }
 
 /* === Buttons === */
 .actions {
@@ -293,6 +293,29 @@ tr:hover td { color: var(--text); }
 
 .category-toggles .toggle-label {
   font-size: 11px;
+}
+
+.custom-site-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.custom-site-add input { flex: 1; }
+
+.custom-sites-list {
+  list-style: none;
+  margin-top: 6px;
+}
+
+.custom-sites-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-secondary);
 }
 
 /* === Footer === */

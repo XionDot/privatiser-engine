@@ -2,7 +2,7 @@
   "name": "privatiser",
   "displayName": "Privatiser",
   "description": "Anonymize sensitive data (IPs, API keys, passwords, PII) before sharing with AI. 100% local.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "privatiser",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",
@@ -118,6 +118,16 @@
           "type": "boolean",
           "default": true,
           "description": "Detect generic identifiers: hostnames, usernames, database names, UUIDs, etc."
+        },
+        "privatiser.keepShellAndSystemPaths": {
+          "type": "boolean",
+          "default": false,
+          "description": "Leave shell variables ($VAR, $(cmd)) and standard system paths (/usr, /bin, /lib, ...) visible so the AI can troubleshoot. Paths under /home, /opt and /etc are still redacted."
+        },
+        "privatiser.categories.console": {
+          "type": "boolean",
+          "default": false,
+          "description": "Detect usernames and hostnames from terminal prompts (e.g. user@host:~$, R1#, admin@fw01>) and redact them everywhere in the text."
         }
       }
     },

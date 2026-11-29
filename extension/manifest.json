@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Privatiser",
-  "version": "0.6.1",
+  "version": "0.6.3",
   "description": "Anonymize sensitive content before pasting into AI chats. Redacts IPs, emails, API keys, and more.",
   "permissions": [
     "contextMenus",
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
+  "optional_host_permissions": ["https://*/*"],
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -50,6 +52,7 @@
         "https://you.com/*",
         "https://pi.ai/*",
         "https://kimi.ai/*",
+        "https://chat.z.ai/*",
         "https://groq.com/*",
         "https://openrouter.ai/*",
         "https://cohere.com/*",
@@ -89,6 +92,7 @@
         "https://you.com/*",
         "https://pi.ai/*",
         "https://kimi.ai/*",
+        "https://chat.z.ai/*",
         "https://groq.com/*",
         "https://openrouter.ai/*",
         "https://cohere.com/*",

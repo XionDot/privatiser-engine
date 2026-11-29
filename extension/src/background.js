@@ -1,19 +1,59 @@
-// Allowed origins for message validation
-const ALLOWED_ORIGINS = [
-  "https://chat.openai.com",
-  "https://chatgpt.com",
-  "https://claude.ai",
-  "https://gemini.google.com",
-  "https://copilot.microsoft.com",
-];
+// Built-in sites come from the manifest so there is a single list to maintain.
+const { matches: BUILT_IN_MATCHES, js: MANIFEST_JS, css: MANIFEST_CSS } =
+  chrome.runtime.getManifest().content_scripts[0];
+const BUILT_IN_HOSTS = BUILT_IN_MATCHES.map((m) => new URL(m).hostname);
+// Firefox's getManifest() returns absolute moz-extension:// URLs, but registerContentScripts only accepts relative paths.
+const toRelativePath = (p) => new URL(p, chrome.runtime.getURL("/")).pathname.slice(1);
+const CONTENT_JS = MANIFEST_JS.map(toRelativePath);
+const CONTENT_CSS = MANIFEST_CSS.map(toRelativePath);
+const CUSTOM_SCRIPT_ID = "privatiser-custom-sites";
 
-function isAllowedSender(sender) {
-  if (!sender.tab || !sender.tab.url) return false;
-  return ALLOWED_ORIGINS.some((origin) => sender.tab.url.startsWith(origin));
+// Custom sites are the exact https hosts the user granted via optional_host_permissions.
+// Wildcard grants (e.g. "https://*/*" from the browser's site-access menu) are ignored on purpose.
+function customHostFromPattern(pattern) {
+  const m = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/\*$/.exec(pattern);
+  return m && !BUILT_IN_HOSTS.includes(m[1]) ? m[1] : null;
 }
+
+async function getCustomHosts() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return origins.map(customHostFromPattern).filter(Boolean);
+}
+
+async function isAllowedSender(sender) {
+  if (!sender.tab || !sender.tab.url) return false;
+  const url = new URL(sender.tab.url);
+  if (url.protocol !== "https:") return false;
+  return BUILT_IN_HOSTS.includes(url.hostname) || (await getCustomHosts()).includes(url.hostname);
+}
+
+// Serialized so overlapping permission events cannot race on the same script ID.
+let customSitesSync = Promise.resolve();
+function syncCustomSites() {
+  customSitesSync = customSitesSync
+    .then(async () => {
+      const hosts = await getCustomHosts();
+      const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [CUSTOM_SCRIPT_ID] });
+      if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [CUSTOM_SCRIPT_ID] });
+      if (!hosts.length) return;
+      await chrome.scripting.registerContentScripts([{
+        id: CUSTOM_SCRIPT_ID,
+        matches: hosts.map((h) => `https://${h}/*`),
+        js: CONTENT_JS,
+        css: CONTENT_CSS,
+      }]);
+    })
+    .catch((err) => console.error("Privatiser: failed to register custom sites", err));
+}
+
+chrome.runtime.onStartup.addListener(syncCustomSites);
+chrome.permissions.onAdded.addListener(syncCustomSites);
+chrome.permissions.onRemoved.addListener(syncCustomSites);
 
 // === Context Menu ===
 chrome.runtime.onInstalled.addListener(() => {
+  syncCustomSites();
+
   chrome.contextMenus.create({
     id: "privatiser-anonymize",
     title: "Anonymize with Privatiser",
@@ -64,10 +104,14 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // Listen for messages from content scripts
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  // Validate sender is from an allowed AI chat site
-  if (!isAllowedSender(sender)) return;
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  // Validate sender is from a built-in or user-added AI chat site
+  isAllowedSender(sender).then((allowed) => {
+    if (allowed) handleMessage(msg, sender);
+  });
+});
 
+function handleMessage(msg, sender) {
   if (msg.type === "update-badge") {
     chrome.storage.local.get("show-badge", (data) => {
       if (data["show-badge"]) {
@@ -89,4 +133,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
     });
   }
-});
+}

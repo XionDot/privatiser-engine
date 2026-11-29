@@ -9,6 +9,7 @@ function getPrivatiserConfig() {
   return {
     customWords: cfg.get("customWords") || [],
     allowlist: cfg.get("allowlist") || [],
+    keepShellAndSystemPaths: cfg.get("keepShellAndSystemPaths") === true,
     enabledCategories: {
       secrets: cats.get("secrets") !== false,
       network: cats.get("network") !== false,
@@ -16,6 +17,7 @@ function getPrivatiserConfig() {
       aws: cats.get("aws") !== false,
       cloud: cats.get("cloud") !== false,
       identifiers: cats.get("identifiers") !== false,
+      console: cats.get("console") === true,
     },
   };
 }

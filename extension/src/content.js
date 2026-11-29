@@ -9,16 +9,18 @@ let lastMapping = null;
 let enabledCategories = null;
 let allowlist = [];
 let customWords = [];
+let keepSystemPaths = false;
 
 // Load settings
 chrome.storage.local.get(
-  ["auto-intercept", "auto-deanonymize-copy", "enabledCategories", "allowlist", "customWords"],
+  ["auto-intercept", "auto-deanonymize-copy", "enabledCategories", "allowlist", "customWords", "keep-system-paths"],
   (data) => {
     if (data["auto-intercept"] !== undefined) autoIntercept = data["auto-intercept"];
     if (data["auto-deanonymize-copy"] !== undefined) autoDeanonymizeCopy = data["auto-deanonymize-copy"];
     if (data.enabledCategories) enabledCategories = data.enabledCategories;
     if (data.allowlist) allowlist = data.allowlist;
     if (data.customWords) customWords = data.customWords;
+    if (data["keep-system-paths"] !== undefined) keepSystemPaths = data["keep-system-paths"];
   }
 );
 
@@ -36,6 +38,7 @@ chrome.runtime.onMessage.addListener((msg) => {
     if ("enabledCategories" in msg.settings) enabledCategories = msg.settings.enabledCategories;
     if ("allowlist" in msg.settings) allowlist = msg.settings.allowlist;
     if ("customWords" in msg.settings) customWords = msg.settings.customWords;
+    if ("keep-system-paths" in msg.settings) keepSystemPaths = msg.settings["keep-system-paths"];
   }
 
   if (msg.type === "anonymize-selection") {
@@ -52,6 +55,7 @@ function getConfig() {
   if (enabledCategories) config.enabledCategories = enabledCategories;
   if (allowlist && allowlist.length) config.allowlist = allowlist;
   if (customWords && customWords.length) config.customWords = customWords;
+  if (keepSystemPaths) config.keepShellAndSystemPaths = true;
   return config;
 }
 

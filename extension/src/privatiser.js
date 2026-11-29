@@ -11,6 +11,7 @@ const CATEGORY_GROUPS = {
   aws: ["account", "arn", "bucket"],
   cloud: ["cloud"],
   identifiers: ["uuid", "identifier"],
+  console: ["console"],
 };
 
 const DEFAULT_ENABLED_CATEGORIES = {
@@ -20,6 +21,7 @@ const DEFAULT_ENABLED_CATEGORIES = {
   aws: true,
   cloud: true,
   identifiers: true,
+  console: false,
 };
 
 // === Pattern Definitions ===
@@ -303,9 +305,10 @@ const PATTERNS = [
     regex: /((?:hostname|host_name|host|server|server_name|server_address|server_host|server_addr|fqdn|domain|domain_name|dns_name|subdomain|db_host|database_host|redis_host|mongo_host|mysql_host|postgres_host|proxy_host|gateway_host|load_balancer|lb_host|cdn_host|origin_host|upstream_host|backend_host|frontend_host|mail_server|smtp_host|smtp_server|imap_server|pop_server|ntp_server|dns_server|syslog_host|log_host|username|user_name|user|login|login_name|login_id|admin_user|admin_username|db_user|db_username|database_user|mysql_user|postgres_user|mongo_user|redis_user|ssh_user|ftp_user|smtp_user|proxy_user|vpn_user|service_account|service_user|system_user|owner|created_by|modified_by|assigned_to|author|account|account_name|account_number|account_id|customer_id|customer_number|client_number|member_id|member_number|subscriber_id|employee_id|employee_number|staff_id|patient_id|student_id|tenant_id|tenant_name|org_id|org_name|organization|organisation|organization_id|organisation_id|workspace_id|workspace_name|workspace|team_id|team_name|group_id|group_name|project_name|project_id|project|company|company_name|company_id|department|department_id|department_name|division|division_id|cost_center|cost_centre|cluster|cluster_name|cluster_id|instance|instance_id|instance_name|container|container_id|container_name|pod|pod_name|pod_id|node|node_name|node_id|namespace|namespace_name|deployment|deployment_name|deployment_id|service_name|service_id|stack|stack_name|stack_id|resource|resource_id|resource_name|resource_group|vpc|vpc_id|vpc_name|subnet|subnet_id|subnet_name|security_group|sg_id|region|zone|availability_zone|az|environment|env|env_name|stage|replica|replica_set|shard|volume|volume_id|volume_name|snapshot|snapshot_id|image|image_id|image_name|ami|ami_id|registry|registry_url|repository|repo|repo_name|repo_url|endpoint|url|uri|base_url|api_url|api_endpoint|callback_url|redirect_url|redirect_uri|webhook_url|health_check_url|healthcheck_url|status_url|proxy_url|proxy_address|connection_string|connection_url|connect_url|broker_url|broker_address|queue_url|topic_arn|frontend_url|backend_url|site_url|website_url|download_url|upload_url|grafana_url|kibana_url|prometheus_url|jenkins_url|ci_url|cd_url|database|database_name|db_name|db|schema|schema_name|table|table_name|collection|collection_name|keyspace|keyspace_name|index|index_name|catalog|catalog_name|path|file_path|filepath|file|filename|file_name|directory|dir|dir_path|folder|log_file|log_path|config_file|config_path|cert_file|cert_path|key_file|key_path|data_dir|data_path|backup_path|backup_dir|mount_path|mount_point|home_dir|home_directory|working_dir|work_dir|name|full_name|first_name|last_name|surname|display_name|real_name|legal_name|contact|contact_name|contact_person|recipient|sender|beneficiary|payee|payer|address|street|street_address|city|town|state|province|zip|zip_code|zipcode|postal_code|postcode|country|location|geo|latitude|longitude|coordinates|lat|lng|lon)\s*(?:[=:]|is|are|was|were|will be|would be|should be|shall be|is set to|is set as|set to|set as|equals)\s*["'])([^"']{2,})(?=["'])/gi,
     pseudonym: (n) => `REDACTED_IDENTIFIER_${n}`,
     hasPrefix: true,
-    validator: (match) => {
+    wholeWordsInProse: true,
+    valueValidator: (match) => {
       if (match.startsWith("REDACTED_")) return false;
-      const skip = ["true", "false", "null", "none", "nil", "undefined", "default", "auto", "yes", "no"];
+      const skip = ["true", "false", "null", "none", "nil", "undefined", "default", "auto", "yes", "no", "not"];
       if (skip.includes(match.toLowerCase())) return false;
       for (const d of SKIP_DOMAINS) { if (match.endsWith(d) || match === d) return false; }
       return true;
@@ -319,9 +322,10 @@ const PATTERNS = [
     regex: /((?:hostname|host_name|host|server|server_name|server_address|server_host|server_addr|fqdn|domain|domain_name|dns_name|subdomain|db_host|database_host|redis_host|mongo_host|mysql_host|postgres_host|proxy_host|gateway_host|load_balancer|lb_host|cdn_host|origin_host|upstream_host|backend_host|frontend_host|mail_server|smtp_host|smtp_server|imap_server|pop_server|ntp_server|dns_server|syslog_host|log_host|username|user_name|user|login|login_name|login_id|admin_user|admin_username|db_user|db_username|database_user|mysql_user|postgres_user|mongo_user|redis_user|ssh_user|ftp_user|smtp_user|proxy_user|vpn_user|service_account|service_user|system_user|owner|created_by|modified_by|assigned_to|author|account|account_name|account_number|account_id|customer_id|customer_number|client_number|member_id|member_number|subscriber_id|employee_id|employee_number|staff_id|patient_id|student_id|tenant_id|tenant_name|org_id|org_name|organization|organisation|organization_id|organisation_id|workspace_id|workspace_name|workspace|team_id|team_name|group_id|group_name|project_name|project_id|project|company|company_name|company_id|department|department_id|department_name|division|division_id|cost_center|cost_centre|cluster|cluster_name|cluster_id|instance|instance_id|instance_name|container|container_id|container_name|pod|pod_name|pod_id|node|node_name|node_id|namespace|namespace_name|deployment|deployment_name|deployment_id|service_name|service_id|stack|stack_name|stack_id|resource|resource_id|resource_name|resource_group|vpc|vpc_id|vpc_name|subnet|subnet_id|subnet_name|security_group|sg_id|region|zone|availability_zone|az|environment|env|env_name|stage|replica|replica_set|shard|volume|volume_id|volume_name|snapshot|snapshot_id|image|image_id|image_name|ami|ami_id|registry|registry_url|repository|repo|repo_name|repo_url|endpoint|url|uri|base_url|api_url|api_endpoint|callback_url|redirect_url|redirect_uri|webhook_url|health_check_url|healthcheck_url|status_url|proxy_url|proxy_address|connection_string|connection_url|connect_url|broker_url|broker_address|queue_url|topic_arn|frontend_url|backend_url|site_url|website_url|download_url|upload_url|grafana_url|kibana_url|prometheus_url|jenkins_url|ci_url|cd_url|database|database_name|db_name|db|schema|schema_name|table|table_name|collection|collection_name|keyspace|keyspace_name|index|index_name|catalog|catalog_name|path|file_path|filepath|file|filename|file_name|directory|dir|dir_path|folder|log_file|log_path|config_file|config_path|cert_file|cert_path|key_file|key_path|data_dir|data_path|backup_path|backup_dir|mount_path|mount_point|home_dir|home_directory|working_dir|work_dir|name|full_name|first_name|last_name|surname|display_name|real_name|legal_name|contact|contact_name|contact_person|recipient|sender|beneficiary|payee|payer|address|street|street_address|city|town|state|province|zip|zip_code|zipcode|postal_code|postcode|country|location|geo|latitude|longitude|coordinates|lat|lng|lon)\s*(?:[=:]|is|are|was|were|will be|would be|should be|shall be|is set to|is set as|set to|set as|equals)\s*)([^\s"']{2,})/gi,
     pseudonym: (n) => `REDACTED_IDENTIFIER_${n}`,
     hasPrefix: true,
-    validator: (match) => {
+    wholeWordsInProse: true,
+    valueValidator: (match) => {
       if (match.startsWith("REDACTED_")) return false;
-      const skip = ["true", "false", "null", "none", "nil", "undefined", "default", "auto", "yes", "no"];
+      const skip = ["true", "false", "null", "none", "nil", "undefined", "default", "auto", "yes", "no", "not"];
       if (skip.includes(match.toLowerCase())) return false;
       for (const d of SKIP_DOMAINS) { if (match.endsWith(d) || match === d) return false; }
       return true;
@@ -693,6 +697,55 @@ function _buildI18nSecretPatterns(langs) {
 }
 
 
+// === Console Prompts ===
+// Shell and network-device prompts at the start of a line. Usernames and hostnames found here
+// are then redacted everywhere in the text, not just inside the prompt.
+const _LEAD = String.raw`^[ \t]*(?:\([\w.-]+\)[ \t]*)?`; // indentation, optional (venv)/(base) prefix
+const _USER = String.raw`(?<user>[A-Za-z_][\w.-]{0,31})`;
+const _HOST = String.raw`(?<host>[A-Za-z0-9][\w.-]{0,62})`;
+const _END = String.raw`(?=\s|$)`;
+
+const CONSOLE_PROMPT_PATTERNS = [
+  // Debian/Ubuntu bash, zsh: user@host:~$  user@host:/etc#
+  new RegExp(`${_LEAD}${_USER}@${_HOST}:(?:~|/)\\S*?[$#%>]${_END}`, "gm"),
+  // RHEL/CentOS, Check Point expert, F5 bash, MikroTik: [user@host ~]$  [Expert@gw:0]#  [root@bigip:Active] config #  [admin@MikroTik] >
+  new RegExp(`${_LEAD}\\[${_USER}@${_HOST}(?:[:\\s][^\\]\\n]*)?\\][ \\t]*(?:[\\w./:-]+[ \\t]*)?[$#>]${_END}`, "gm"),
+  // fish, zsh: user@host ~>  user@host ~/repo (main)>  user@host ~ %
+  new RegExp(`${_LEAD}${_USER}@${_HOST}[ \\t]+(?:~|/)\\S*(?:[ \\t]+\\([^)\\n]*\\))?[ \\t]*[$#%>]${_END}`, "gm"),
+  // Junos, PAN-OS, F5 tmsh: user@router>  admin@PA-VM(active)#  root@(bigip1)(cfg-sync Standalone)(tmos)#
+  new RegExp(`${_LEAD}${_USER}@\\(?${_HOST}\\)?(?:\\([^)\\n]*\\))*[>#%]${_END}`, "gm"),
+  // Cisco IOS/NX-OS, Arista, Check Point clish: R1#show run  SW1(config-if)#  gw-01> show
+  // No space before the prompt char, so "cat > file" in a script is not taken for a prompt.
+  new RegExp(`${_LEAD}(?<host>[A-Za-z][\\w.-]{1,62})(?:\\([\\w./:-]*\\))?[>#](?=\\s|$|[a-z?])`, "gm"),
+  // FortiGate: FGT-01 # get system status  FGT-01 (interface) # set ip
+  // Host must contain a digit or hyphen so "Issue # 42" or "make # build" do not match.
+  new RegExp(`${_LEAD}(?<host>(?=[\\w.-]*[\\d-])[A-Za-z][\\w.-]{1,62}) (?:\\([\\w./:-]*\\) )?#${_END}`, "gm"),
+];
+
+// Built-in, default and service account names carry no identifying information,
+// and redacting them everywhere would break unrelated text (e.g. "git", "deploy").
+const CONSOLE_SKIP_USERS = new Set([
+  "root", "admin", "administrator", "user", "guest", "ubuntu", "ec2-user", "centos", "debian", "pi", "vagrant", "expert",
+  "deploy", "git", "www-data", "nobody", "jenkins", "postgres", "oracle", "ansible", "docker",
+]);
+// Default device names and interactive tools whose prompts look like "name>" or "name#".
+const CONSOLE_SKIP_HOSTS = new Set([
+  "localhost", "router", "switch", "mikrotik",
+  "mysql", "mariadb", "sqlite", "sql", "ftp", "sftp", "telnet", "hive", "beeline", "cqlsh", "mongo", "mongosh", "test",
+  "spark-sql", "scala", "ghci", "jshell", "julia", "irb", "pry", "iex", "rman", "diskpart", "netsh",
+]);
+
+function _isConsoleName(value, skip) {
+  const v = value.toLowerCase();
+  if (skip.has(v)) return false;
+  if (/^(?:ba|z|k|c|tc|da|fi)?sh(?:-[\d.]+)?$/.test(v)) return false; // bash-5.1#, sh-4.2#
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v)) return false; // IPs are handled by the IP pattern
+  return true;
+}
+
+// $VAR, ${VAR}, $(cmd), `cmd`, and standard OS paths. /home, /opt, /etc etc. are not included: they can contain names.
+const SHELL_OR_SYSTEM_PATH = /^(?:\$|`|\/(?:usr|bin|sbin|lib|lib64|proc|sys|dev)(?:\/|$))/;
+
 // === Privatiser Engine ===
 
 class Privatiser {
@@ -706,6 +759,7 @@ class Privatiser {
     this.enabledCategories = config.enabledCategories || { ...DEFAULT_ENABLED_CATEGORIES };
     this.allowlist = config.allowlist || [];
     this.customWords = config.customWords || [];
+    this.keepShellAndSystemPaths = config.keepShellAndSystemPaths === true;
     const cp = config.customPatterns;
     this.customPatterns = Array.isArray(cp) ? cp : [];
     const pp = config.patternPacks;
@@ -715,7 +769,8 @@ class Privatiser {
   _isCategoryEnabled(category) {
     for (const [group, cats] of Object.entries(CATEGORY_GROUPS)) {
       if (cats.includes(category)) {
-        return this.enabledCategories[group] !== false;
+        // Saved settings from older versions lack newer groups; fall back to that group's default.
+        return (this.enabledCategories[group] ?? DEFAULT_ENABLED_CATEGORIES[group]) !== false;
       }
     }
     return true;
@@ -761,6 +816,30 @@ class Privatiser {
     return original;
   }
 
+  _anonymizeConsoleNames(text, placeholders) {
+    const found = new Map(); // name -> "user" | "host"
+    for (const re of CONSOLE_PROMPT_PATTERNS) {
+      for (const m of text.matchAll(re)) {
+        const { user, host } = m.groups;
+        if (user && !found.has(user) && !this._isAllowlisted(user) && _isConsoleName(user, CONSOLE_SKIP_USERS)) found.set(user, "user");
+        if (host && !found.has(host) && !this._isAllowlisted(host) && _isConsoleName(host, CONSOLE_SKIP_HOSTS)) found.set(host, "host");
+      }
+    }
+    if (found.size === 0) return text;
+
+    // Longest first so "fw01-mgmt" is not consumed by "fw01". The boundaries stop "fw01" matching
+    // inside "corp-fw01" or "fw01b", but still match "jsmith@", "/home/jsmith" and "fw01.corp.local".
+    const names = [...found.keys()].sort((a, b) => b.length - a.length);
+    const re = new RegExp(`(?<![\\w.-])(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w-])`, "g");
+    return text.replace(re, (name) => {
+      const kind = found.get(name);
+      const pseudonymFn = kind === "user" ? (n) => `redacted-user-${n}` : (n) => `redacted-hostname-${n}`;
+      const pseudonym = this._getOrCreate(name, `console_${kind}`, pseudonymFn, "medium", `console_${kind}`);
+      placeholders.push(pseudonym);
+      return `\x00PRIV_${placeholders.length - 1}\x00`;
+    });
+  }
+
   anonymize(content) {
     if (!content) return { result: content, mapping: {}, confidenceMap: {} };
 
@@ -803,6 +882,10 @@ class Privatiser {
       } catch {
         // Invalid regex — skip silently
       }
+    }
+
+    if (this._isCategoryEnabled("console")) {
+      result = this._anonymizeConsoleNames(result, placeholders);
     }
 
     // Pack patterns run before built-ins so specific pack patterns take priority
@@ -850,6 +933,16 @@ class Privatiser {
             value = args[2];
           }
           if (value && typeof value === "string" && value.startsWith("REDACTED_")) return fullMatch;
+          if (pattern.valueValidator && !pattern.valueValidator(value)) return fullMatch;
+          // Opt-in: shell references and standard OS paths are the same on every machine and help the AI troubleshoot.
+          if (this.keepShellAndSystemPaths && pattern.category === "identifier" && SHELL_OR_SYSTEM_PATH.test(value)) return fullMatch;
+          // With "is"/"was"/... connectors (prose), the keyword and connector must be whole words, so
+          // "executable was not" (keyword "table") is skipped. "=" and ":" keep matching inside names (PGHOST=, redisHost:).
+          if (pattern.wholeWordsInProse && !/[=:]\s*["']?$/.test(prefix)) {
+            const offset = args[args.length - 2];
+            const before = args[args.length - 1][offset - 1] || "";
+            if (/[A-Za-z0-9]/.test(before) || !/\s(?:is|are|was|were|be|to|as|equals)\s+["']?$/i.test(prefix)) return fullMatch;
+          }
           // For SSH keys, prefix is group1 + " "
           const actualPrefix = pattern.prefixFromGroup1 ? prefix + " " : prefix;
           const p = this._getOrCreate(value, pattern.category, pattern.pseudonym, pattern.confidence, pattern.name);
