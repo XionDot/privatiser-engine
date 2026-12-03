@@ -13,7 +13,7 @@ Available as a **Python CLI/library**, a **web UI**, and a **browser extension**
 
 | Category | Examples | Pseudonym format |
 |---|---|---|
-| IP addresses | `192.168.1.100`, `10.0.0.0/16` | `10.x.x.x` (preserves CIDR) |
+| IP addresses | `192.168.1.100`, `10.0.0.0/24`, `8.8.8.8.443` | `10.x.x.x` private, `198.18.x.x` public, keeps /24 grouping, CIDR and ports (Python CLI: `10.x.x.x`) |
 | Email addresses | `admin@company.com` | `user-1@redacted.example.net` |
 | Domain names | `prod-db.mycompany.com` | `redacted-host-1.example.net` |
 | MAC addresses | `AA:BB:CC:DD:EE:FF` | `AA:BB:CC:00:00:01` |
@@ -99,6 +99,21 @@ assert restored == text  # Perfect round-trip
 data = {"servers": [{"ip": "10.0.1.8"}]}
 restored_data = p.deanonymize_data(data, mapping)
 ```
+
+### JavaScript
+
+`js/privatiser.js` is the engine used by the Privatiser web app and the browser and VS Code extensions. It has no dependencies.
+
+```js
+const { Privatiser } = require("./js/privatiser.js"); // or load it with a <script> tag
+
+const p = new Privatiser();
+const { result, mapping } = p.anonymize("IP 1.1.1.1.1025 > 8.8.8.8.443");
+// result: "IP 198.18.0.1.1025 > 198.18.1.8.443"
+p.deanonymize(result, mapping); // original text
+```
+
+Options: `customWords`, `allowlist` (values or IPv4 ranges like `8.8.8.0/24`), `enabledCategories`, `keepShellAndSystemPaths`, `networkMode`, `keepSubnetStructure`, `publicIpsStayPublic`, `anonymizeHighPorts`.
 
 ### Custom patterns
 

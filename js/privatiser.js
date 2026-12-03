@@ -26,7 +26,34 @@ const DEFAULT_ENABLED_CATEGORIES = {
 
 // === Pattern Definitions ===
 
-const SKIP_IPS = new Set(["0.0.0.0", "127.0.0.1", "255.255.255.255", "::1", "::"]);
+// Protocol-defined IPv4 ranges: the same on every network, so they identify no one.
+// 0.0.0.0/8, loopback 127/8, link-local 169.254/16, multicast 224/4 (e.g. SSDP 239.255.255.250), broadcast.
+function _isSpecialIpv4(ip) {
+  const [a, b] = ip.split(".").map(Number);
+  return a === 0 || a === 127 || (a === 169 && b === 254) || (a >= 224 && a <= 239) || ip === "255.255.255.255";
+}
+
+// RFC1918 plus CGNAT 100.64/10: not publicly routable, so their pseudonyms stay private.
+function _isPrivateIpv4(ip) {
+  const [a, b] = ip.split(".").map(Number);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+// Well-known service ports above 1023, kept even when client ports are anonymized
+// (OpenVPN, MSSQL, Oracle, L2TP, PPTP, RADIUS, SSDP, NFS, Docker, Squid, LDAP GC, MySQL, RDP, IPsec NAT-T,
+// VXLAN, SIP, mDNS, PostgreSQL, AMQP, VNC, WinRM, Redis, Kubernetes, HTTP alternates, Kafka, Elasticsearch,
+// kubelet, memcached, MongoDB).
+const SERVICE_PORTS = new Set([1194, 1433, 1521, 1701, 1723, 1812, 1813, 1900, 2049, 2375, 2376, 3128, 3268, 3269,
+  3306, 3389, 4500, 4789, 5060, 5061, 5353, 5432, 5671, 5672, 5900, 5985, 5986, 6379, 6443, 8000, 8008, 8080,
+  8443, 8888, 9000, 9090, 9092, 9200, 9443, 10250, 11211, 27017]);
+
+function _ipv4InCidr(ip, cidr) {
+  const m = /^((?:\d{1,3}\.){3}\d{1,3})\/(\d{1,2})$/.exec(cidr.trim());
+  if (!m || Number(m[2]) > 32) return false;
+  const toInt = (addr) => addr.split(".").reduce((n, o) => n * 256 + Number(o), 0);
+  const mask = Number(m[2]) === 0 ? 0 : (0xFFFFFFFF << (32 - Number(m[2]))) >>> 0;
+  return ((toInt(ip) & mask) >>> 0) === ((toInt(m[1]) & mask) >>> 0);
+}
 
 const SKIP_DOMAINS = new Set([
   "amazonaws.com", "aws.amazon.com", "azure.com",
@@ -211,7 +238,7 @@ const PATTERNS = [
     name: "phone_us",
     category: "phone",
     confidence: "medium",
-    regex: /(?:\+1[-.\s]?)?\(?[2-9]\d{2}\)?[-.\s]\d{3}[-.\s]?\d{4}(?!\d)/g,
+    regex: /(?<![\d.])(?:\+1[-.\s]?)?\(?[2-9]\d{2}\)?[-.\s]\d{3}[-.\s]?\d{4}(?!\.?\d)/g,
     pseudonym: (n) => `(555) 000-${String(n).padStart(4, "0")}`,
   },
   // UK phone numbers
@@ -260,12 +287,9 @@ const PATTERNS = [
     name: "ipv4",
     category: "ip",
     confidence: "medium",
-    regex: /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)(?:\/\d{1,2})?\b/g,
-    pseudonym: (n) => `10.${Math.floor(n / 256) % 256}.${n % 256}.${((n * 7) % 254) + 1}`,
-    validator: (match) => {
-      const ip = match.includes("/") ? match.split("/")[0] : match;
-      return !SKIP_IPS.has(ip);
-    },
+    // Optional CIDR, then optional port (tcpdump "IP.port", "IP:port"); "1.2.3.4.5.6" takes no port.
+    regex: /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)(?:\/\d{1,2})?(?:[.:]\d{1,5}(?!\.\d))?\b/g,
+    // Pseudonyms come from Privatiser._anonymizeIpv4 (subnet structure, public/private pools, ports).
   },
   // Domain names
   {
@@ -406,7 +430,7 @@ const INTL_PATTERNS = [
     pseudonym: (n) => `+33 6 00 00 ${String(n).padStart(4, "0")}` },
   // German phone
   { name: "phone_de", category: "phone", confidence: "medium",
-    regex: /(?<!\w)(?:\+49[-.\s]?|0)\d{2,5}[-.\s]?\d{3,8}(?!\d)/g,
+    regex: /(?<![\w.])(?:\+49[-.\s]?|0)\d{2,5}[-.\s]?\d{3,8}(?!\d)/g,
     pseudonym: (n) => `+49 30 000${String(n).padStart(4, "0")}` },
   // Spanish phone
   { name: "phone_es", category: "phone", confidence: "medium",
@@ -464,7 +488,7 @@ const INTL_PATTERNS = [
 
   // UK postcode
   { name: "postcode_uk", category: "identifier", confidence: "low",
-    regex: /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/gi,
+    regex: /\b[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}\b/gi,
     pseudonym: (n) => `XX${n} 0XX` },
   // German PLZ (context-aware)
   { name: "postcode_de", category: "identifier", confidence: "low",
@@ -746,6 +770,12 @@ function _isConsoleName(value, skip) {
 // $VAR, ${VAR}, $(cmd), `cmd`, and standard OS paths. /home, /opt, /etc etc. are not included: they can contain names.
 const SHELL_OR_SYSTEM_PATH = /^(?:\$|`|\/(?:usr|bin|sbin|lib|lib64|proc|sys|dev)(?:\/|$))/;
 
+// Network mode skips personal-data patterns (phones, IDs, names, dates, postcodes, plates, bank details)
+// so logs and packet captures are not mangled. Secrets, IPs, hostnames and identifiers still run.
+function _isPersonalDataPattern(p) {
+  return CATEGORY_GROUPS.pii.includes(p.category) || /^(?:postcode_|date_|plate_|bank_|id_)/.test(p.name);
+}
+
 // === Privatiser Engine ===
 
 class Privatiser {
@@ -760,6 +790,11 @@ class Privatiser {
     this.allowlist = config.allowlist || [];
     this.customWords = config.customWords || [];
     this.keepShellAndSystemPaths = config.keepShellAndSystemPaths === true;
+    this.networkMode = config.networkMode === true;
+    this.keepSubnetStructure = config.keepSubnetStructure !== false;
+    this.publicIpsStayPublic = config.publicIpsStayPublic !== false;
+    this.anonymizeHighPorts = config.anonymizeHighPorts === true;
+    this._resetNetworkState();
     const cp = config.customPatterns;
     this.customPatterns = Array.isArray(cp) ? cp : [];
     const pp = config.patternPacks;
@@ -816,10 +851,67 @@ class Privatiser {
     return original;
   }
 
-  _anonymizeConsoleNames(text, placeholders) {
+  _isPatternActive(p) {
+    return this._isCategoryEnabled(p.category) && !(this.networkMode && _isPersonalDataPattern(p));
+  }
+
+  _resetNetworkState() {
+    this._inputNets = new Set();                       // /24s present in the input: never used for pseudonyms
+    this._netMap = new Map();                          // "pool:a.b.c" -> pseudonym /24 (subnet structure on)
+    this._perIp = {};                                  // pool -> { net, host } (subnet structure off)
+    this._poolCursor = { private: 0, public: 0 };
+    this._portMap = new Map();                         // original port -> pseudonym port
+  }
+
+  _ipInAllowlist(ip) {
+    return this.allowlist.some((entry) => entry === ip || _ipv4InCidr(ip, entry));
+  }
+
+  // Pools: private -> 10.0.0.0/8; public -> 198.18.0.0/15 (reserved, public-looking, 512 /24s), falling back to private.
+  _nextNet(pool) {
+    for (;;) {
+      const i = this._poolCursor[pool]++;
+      if (pool === "public" && i >= 512) return this._nextNet("private");
+      const net = pool === "public" ? `198.${18 + (i >> 8)}.${i & 255}` : `10.${(i >> 8) & 255}.${i & 255}`;
+      if (!this._inputNets.has(net) || i >= 65535) return net;
+    }
+  }
+
+  _allocateIpv4(ip, keepStructure) {
+    const octets = ip.split(".");
+    const pool = _isPrivateIpv4(ip) || !this.publicIpsStayPublic ? "private" : "public";
+    if (keepStructure) {
+      // Same /24 -> same pseudonym /24, host part kept, so neighbours stay neighbours.
+      const key = `${pool}:${octets.slice(0, 3).join(".")}`;
+      if (!this._netMap.has(key)) this._netMap.set(key, this._nextNet(pool));
+      return `${this._netMap.get(key)}.${octets[3]}`;
+    }
+    let cur = this._perIp[pool];
+    if (!cur || cur.host > 254) cur = this._perIp[pool] = { net: this._nextNet(pool), host: 1 };
+    return `${cur.net}.${cur.host++}`;
+  }
+
+  // match: "a.b.c.d" optionally followed by "/cidr", ".port" or ":port"
+  _anonymizeIpv4(match) {
+    const ip = /^(?:\d{1,3}\.){3}\d{1,3}/.exec(match)[0];
+    const suffix = match.slice(ip.length);
+    if (_isSpecialIpv4(ip) || this._ipInAllowlist(ip)) return match;
+    // Networks (a.b.c.0/24) always map per /24 so the pseudonym is still a valid network address.
+    const keepStructure = this.keepSubnetStructure || suffix.startsWith("/");
+    const pseudoIp = this._getOrCreate(ip, "ip", () => this._allocateIpv4(ip, keepStructure), "medium", "ipv4");
+    const port = /^[.:](\d{1,5})$/.exec(suffix);
+    if (!port || !this.anonymizeHighPorts || Number(port[1]) < 1024 || SERVICE_PORTS.has(Number(port[1]))) return pseudoIp + suffix;
+    if (!this._portMap.has(port[1])) this._portMap.set(port[1], String(50000 + this._portMap.size));
+    // The IP+port pair is the mapping key, never the bare port, so restoring cannot touch other numbers.
+    return this._getOrCreate(ip + suffix, "ip_port", () => pseudoIp + suffix[0] + this._portMap.get(port[1]), "medium", "ipv4");
+  }
+
+  // Prompts are found in the original text (`source`), so a custom word inside a hostname
+  // (e.g. "acme" in jsmith@acme-web01) cannot hide the username; names are then replaced in `text`.
+  _anonymizeConsoleNames(text, placeholders, source) {
     const found = new Map(); // name -> "user" | "host"
     for (const re of CONSOLE_PROMPT_PATTERNS) {
-      for (const m of text.matchAll(re)) {
+      for (const m of source.matchAll(re)) {
         const { user, host } = m.groups;
         if (user && !found.has(user) && !this._isAllowlisted(user) && _isConsoleName(user, CONSOLE_SKIP_USERS)) found.set(user, "user");
         if (host && !found.has(host) && !this._isAllowlisted(host) && _isConsoleName(host, CONSOLE_SKIP_HOSTS)) found.set(host, "host");
@@ -842,6 +934,9 @@ class Privatiser {
 
   anonymize(content) {
     if (!content) return { result: content, mapping: {}, confidenceMap: {} };
+
+    // Pseudonym IPs must never equal a real address in the same text, so skip every /24 seen here.
+    for (const m of content.matchAll(/\b(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}\b/g)) this._inputNets.add(m[1]);
 
     const placeholders = [];
     let result = content;
@@ -885,7 +980,7 @@ class Privatiser {
     }
 
     if (this._isCategoryEnabled("console")) {
-      result = this._anonymizeConsoleNames(result, placeholders);
+      result = this._anonymizeConsoleNames(result, placeholders, content);
     }
 
     // Pack patterns run before built-ins so specific pack patterns take priority
@@ -898,8 +993,8 @@ class Privatiser {
     const activePatterns = [
       ...packPatterns,
       ...i18nSecretPatterns,
-      ...INTL_PATTERNS.filter((p) => this._isCategoryEnabled(p.category)),
-      ...PATTERNS.filter((p) => this._isCategoryEnabled(p.category)),
+      ...INTL_PATTERNS.filter((p) => this._isPatternActive(p)),
+      ...PATTERNS.filter((p) => this._isPatternActive(p)),
     ];
 
     for (const pattern of activePatterns) {
@@ -947,10 +1042,9 @@ class Privatiser {
           const actualPrefix = pattern.prefixFromGroup1 ? prefix + " " : prefix;
           const p = this._getOrCreate(value, pattern.category, pattern.pseudonym, pattern.confidence, pattern.name);
           pseudonym = actualPrefix + p;
-        } else if (pattern.name === "ipv4" && fullMatch.includes("/")) {
-          const [ip, cidr] = fullMatch.split("/");
-          const p = this._getOrCreate(ip, pattern.category, pattern.pseudonym, pattern.confidence, pattern.name);
-          pseudonym = `${p}/${cidr}`;
+        } else if (pattern.name === "ipv4") {
+          pseudonym = this._anonymizeIpv4(fullMatch);
+          if (pseudonym === fullMatch) return fullMatch;
         } else {
           pseudonym = this._getOrCreate(fullMatch, pattern.category, pattern.pseudonym, pattern.confidence, pattern.name);
         }
@@ -974,7 +1068,13 @@ class Privatiser {
     let result = content;
     const entries = Object.entries(mapping).sort((a, b) => b[0].length - a[0].length);
     for (const [pseudonym, original] of entries) {
-      result = result.split(pseudonym).join(original);
+      if (/^(?:\d{1,3}\.){3}\d{1,3}/.test(pseudonym)) {
+        // Whole addresses only, so 198.18.0.1 is never replaced inside 198.18.0.10
+        const escaped = pseudonym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        result = result.replace(new RegExp(`(?<![\\d.])${escaped}(?!\\d)`, "g"), () => original);
+      } else {
+        result = result.split(pseudonym).join(original);
+      }
     }
     return result;
   }
@@ -984,6 +1084,10 @@ class Privatiser {
     this.reverse = {};
     this.counters = {};
     this.confidenceMap = {};
+    this._resetNetworkState();
   }
 }
-module.exports = { Privatiser };
+
+// Node: require("./privatiser.js"). Browser: a <script> tag sets globalThis.Privatiser.
+if (typeof module !== "undefined" && module.exports) module.exports = { Privatiser };
+else globalThis.Privatiser = Privatiser;

@@ -2,11 +2,9 @@
 
 Last updated: May 2026
 
-> **Note:** `site/` (the privatiser.net website) lives in a separate, private
-> repo and isn't part of this one. Where this doc says "sync from
-> `site/privatiser.js`", treat `extension/src/privatiser.js` as the canonical
-> copy within this repo instead — the site is just another downstream consumer
-> of the same engine, not something you'll find here.
+> **Note:** the privatiser.net web app and the browser and VS Code extensions live
+> in a separate, private repo. This repo holds the engines they use: the
+> JavaScript engine in `js/privatiser.js` and the Python package in `src/`.
 
 ---
 
@@ -23,14 +21,7 @@ Everything runs **100% locally** — no data is sent anywhere.
 
 ```
 privatiser/
-├── extension/                   Browser extension (Chrome/Firefox/Edge)
-│   ├── src/privatiser.js        Engine copy (synced from the canonical engine, lines 1-895)
-│   ├── src/content.js           Intercepts paste/copy on AI chat sites
-│   └── manifest.json
-│
-├── vscode-extension/            VS Code extension
-│   ├── src/privatiser.js        Engine copy (synced from the canonical engine, lines 1-895)
-│   └── package.json
+├── js/privatiser.js             JavaScript engine (used by the web app and extensions)
 │
 └── src/privatiser/              Python package (PyPI: privatiser)
     ├── core.py                  Privatiser class (anonymize/deanonymize)
@@ -50,15 +41,8 @@ privatiser/
 
 ## Engine Sync Rule
 
-`extension/src/privatiser.js` and `vscode-extension/src/privatiser.js` should be kept
-identical for their first 895 lines (the engine itself) — treat one as the source of
-truth when you change a pattern, then copy those lines into the other:
-
-```bash
-head -895 extension/src/privatiser.js > /tmp/engine.js
-cat /tmp/engine.js > vscode-extension/src/privatiser.js
-echo "module.exports = { Privatiser };" >> vscode-extension/src/privatiser.js
-```
+`js/privatiser.js` is updated with each release. Its engine code is identical to the
+copy shipped in the web app and extensions; only the export lines at the end differ.
 
 The Python engine (`src/privatiser/`) is **maintained separately** but must stay in
 sync with the JS patterns — same categories, same intent, even though the regex
